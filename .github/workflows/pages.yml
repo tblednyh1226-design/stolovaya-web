@@ -23,6 +23,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate mobile kitchen supply script and read-only fallbacks
+        run: |
+          node --check live/kitchen-supply-20260911.js
+          node tests/kitchen-supply-read.test.cjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
