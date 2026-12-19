@@ -13,6 +13,7 @@ async function readPointBootstrap(body){
       throw Error('Получены данные другой даты');
     return d;
   };
+  if(typeof window!=='undefined'&&typeof window.__stolovayaLiveRpc==='function')return window.__stolovayaLiveRpc('public_point_bootstrap',body,headers,d=>validate(JSON.stringify(d)));
   const x=new Promise((resolve,reject)=>{
     if(typeof XMLHttpRequest==='undefined'){reject(Error('XHR недоступен'));return;}
     xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=600000;
@@ -58,6 +59,7 @@ async function __rpcWithTimeout(name,body,timeoutMs){
 }
 rpc = async function(name,body){
  if(name==='public_point_bootstrap')return readPointBootstrap(body);
+ if(typeof window!=='undefined'&&typeof window.__stolovayaLiveRpc==='function'&&__readOnlyRpc.has(name))return __baseRpc(name,body);
  if(!__readOnlyRpc.has(name))return __rpcWithTimeout(name,body,15000);
  const deadline=Date.now()+600000;
  try{return await __rpcWithTimeout(name,body,600000)}
