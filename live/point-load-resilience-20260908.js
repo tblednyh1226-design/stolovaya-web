@@ -15,7 +15,7 @@ async function readPointBootstrap(body){
   };
   const x=new Promise((resolve,reject)=>{
     if(typeof XMLHttpRequest==='undefined'){reject(Error('XHR недоступен'));return;}
-    xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=175000;
+    xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=600000;
     for(const [k,v] of Object.entries(headers))xhr.setRequestHeader(k,v);
     xhr.onload=()=>{try{if(xhr.status<200||xhr.status>=300)throw Error('HTTP '+xhr.status);resolve(validate(xhr.responseText))}catch(e){reject(e)}};
     xhr.onerror=()=>reject(Error('Ошибка сети'));xhr.ontimeout=()=>reject(Error('Нет ответа базы'));xhr.onabort=()=>reject(Error('Чтение отменено'));
@@ -28,7 +28,7 @@ async function readPointBootstrap(body){
       resolve(validate(await response.text()));
     }catch(e){reject(e)}},1200);
   });
-  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Не удалось получить данные дня. Повторите загрузку.')),180000)});
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Не удалось получить данные дня. Повторите загрузку.')),600000)});
   try{return await Promise.race([Promise.any([x,f]),deadline])}
   catch(e){throw Error('Не удалось загрузить день: '+(e.errors?.map(x=>x.message).join('; ')||e.message))}
   finally{clearTimeout(delay);clearTimeout(timer);if(xhr&&xhr.readyState!==4)try{xhr.abort()}catch(_){}controller.abort()}
@@ -43,25 +43,29 @@ function readPointDraft(){
 // Critical requests are executed sequentially and retried once to avoid a cold-start/concurrency stall.
 const __baseRpc = rpc;
 
-async function __rpcWithTimeout(name, body, timeoutMs){
-  return await Promise.race([
-    __baseRpc(name, body),
-    new Promise((_, reject)=>setTimeout(()=>reject(new Error(`Не отвечает база: ${name}`)), timeoutMs))
-  ]);
+// Ten-minute limit for reading; never retry document writes.
+const __readOnlyRpc = new Set([
+ 'public_home','public_daily_items_v2','public_daily_items','public_freezer_items',
+ 'public_incoming_transfers','public_transfer_point_options','public_point_options',
+ 'public_kitchen_supply_dishes','public_morning_waste_dishes','public_employee_meal_summary',
+ 'public_global_chat_list','public_global_chat_unread','public_global_chat_identity'
+]);
+async function __rpcWithTimeout(name,body,timeoutMs){
+ let timer;
+ try{return await Promise.race([__baseRpc(name,body),
+  new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Не отвечает база: '+name)),timeoutMs)})]);}
+ finally{clearTimeout(timer)}
 }
-
-rpc = async function(name, body){
-  if(name === 'public_point_bootstrap')return readPointBootstrap(body);
-  const critical = name === 'public_home' || name === 'public_daily_items_v2' || name === 'public_point_bootstrap';
-  const timeoutMs = critical ? 85000 : 15000;
-  try{
-    return await __rpcWithTimeout(name, body, timeoutMs);
-  }catch(firstError){
-    if(!critical) throw firstError;
-    // One retry is useful for a freshly started Cloud Function instance.
-    await new Promise(resolve=>setTimeout(resolve, 600));
-    return await __rpcWithTimeout(name, body, timeoutMs);
-  }
+rpc = async function(name,body){
+ if(name==='public_point_bootstrap')return readPointBootstrap(body);
+ if(!__readOnlyRpc.has(name))return __rpcWithTimeout(name,body,15000);
+ const deadline=Date.now()+600000;
+ try{return await __rpcWithTimeout(name,body,600000)}
+ catch(e){
+  const remaining=deadline-Date.now();
+  if(remaining<=1000)throw e;
+  return __rpcWithTimeout(name,body,remaining);
+ }
 };
 
 loadPoint = async function(){
