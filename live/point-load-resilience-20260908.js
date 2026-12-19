@@ -15,7 +15,7 @@ async function readPointBootstrap(body){
   };
   const x=new Promise((resolve,reject)=>{
     if(typeof XMLHttpRequest==='undefined'){reject(Error('XHR недоступен'));return;}
-    xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=28000;
+    xhr=new XMLHttpRequest();xhr.open('POST',url,true);xhr.timeout=175000;
     for(const [k,v] of Object.entries(headers))xhr.setRequestHeader(k,v);
     xhr.onload=()=>{try{if(xhr.status<200||xhr.status>=300)throw Error('HTTP '+xhr.status);resolve(validate(xhr.responseText))}catch(e){reject(e)}};
     xhr.onerror=()=>reject(Error('Ошибка сети'));xhr.ontimeout=()=>reject(Error('Нет ответа базы'));xhr.onabort=()=>reject(Error('Чтение отменено'));
@@ -28,7 +28,7 @@ async function readPointBootstrap(body){
       resolve(validate(await response.text()));
     }catch(e){reject(e)}},1200);
   });
-  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Не удалось получить данные дня. Повторите загрузку.')),32000)});
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Не удалось получить данные дня. Повторите загрузку.')),180000)});
   try{return await Promise.race([Promise.any([x,f]),deadline])}
   catch(e){throw Error('Не удалось загрузить день: '+(e.errors?.map(x=>x.message).join('; ')||e.message))}
   finally{clearTimeout(delay);clearTimeout(timer);if(xhr&&xhr.readyState!==4)try{xhr.abort()}catch(_){}controller.abort()}
@@ -53,7 +53,7 @@ async function __rpcWithTimeout(name, body, timeoutMs){
 rpc = async function(name, body){
   if(name === 'public_point_bootstrap')return readPointBootstrap(body);
   const critical = name === 'public_home' || name === 'public_daily_items_v2' || name === 'public_point_bootstrap';
-  const timeoutMs = critical ? 30000 : 15000;
+  const timeoutMs = critical ? 85000 : 15000;
   try{
     return await __rpcWithTimeout(name, body, timeoutMs);
   }catch(firstError){
