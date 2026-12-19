@@ -117,3 +117,10 @@ async function clickAndWait(){
  assert.equal(writes,1,'Write only uses original transport once');
  console.log('Point opening: XHR, fetch fallback, malformed/wrong-date rejection, draft protection and no write retries passed');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/xhr\.timeout=175000/);
+assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/,180000\)\}/);
+assert.match(fs.readFileSync('live/employee-auth-core-20260922.js','utf8'),/,185000\)\)/);
+assert.match(source,/xhr\.timeout=175000/);
+assert.match(source,/,180000\)/);
+console.log('Three-minute read budgets and outer employee deadline validated');
