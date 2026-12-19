@@ -128,6 +128,28 @@ console.log('Ten-minute read budgets and outer employee deadline validated');
 const startup=fs.readFileSync('live/index.html','utf8');
 assert.match(startup,/fetchTextRetry\(\x60\$\{f\}\?v=\$\{BUILD\}\x60,\{\},2,600000\)/);
 assert.match(startup,/return await r\.text\(\)/);
-assert.match(startup,/name==='public_qr_employee_options'\?2:1,600000/);
+assert.match(startup,/window\.__stolovayaLiveRpc\(name,body/);
 new (require('node:vm').Script)(startup.match(/<script>([\s\S]*?)<\/script>/)[1]);
 console.log('Startup body reads, QR read timeout and script syntax checked');
+
+(async()=>{
+ const source=fs.readFileSync('live/live-rpc-recovery.js','utf8');
+ const calls=[];let failWrite=false;
+ const window={fetch:async(url,opts)=>{
+   const body=JSON.parse(opts.body);const relay=url.includes('yandexcloud');
+   const name=relay?body.rpc:url.split('/').pop();calls.push({relay,name});
+   if(!relay)throw Error('direct network unavailable');
+   if(failWrite&&name==='public_receive_from_kitchen')throw Error('write response unavailable');
+   return {ok:true,status:200,text:async()=>JSON.stringify(name==='public_qr_employee_options'?{pointName:'Правда',employees:[]}:{ok:true})};
+ }};
+ const ctx=vm.createContext({window,AbortController,Promise,JSON,console,clearTimeout,setTimeout:(fn,ms)=>setTimeout(fn,Math.min(ms,ms===2500?5:200))});
+ vm.runInContext(source,ctx);
+ const headers={apikey:'fixture','Content-Type':'application/json'};
+ const x=await window.__stolovayaLiveRpc('public_qr_employee_options',{p_qr_token:'fixture'},headers);
+ assert.equal(x.pointName,'Правда');
+ failWrite=true;
+ await assert.rejects(()=>window.__stolovayaLiveRpc('public_receive_from_kitchen',{},headers),/write response unavailable/);
+ assert.equal(calls.filter(x=>x.name==='public_receive_from_kitchen').length,1);
+ assert.equal(calls.find(x=>x.name==='public_receive_from_kitchen').relay,true);
+ console.log('Live alternate route read succeeds, write dispatched once and never retried');
+})().catch(err=>{console.error(err);process.exitCode=1});
