@@ -118,9 +118,16 @@ async function clickAndWait(){
  console.log('Point opening: XHR, fetch fallback, malformed/wrong-date rejection, draft protection and no write retries passed');
 })().catch(err=>{console.error(err);process.exitCode=1});
 
-assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/xhr\.timeout=175000/);
-assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/,180000\)\}/);
-assert.match(fs.readFileSync('live/employee-auth-core-20260922.js','utf8'),/,185000\)\)/);
-assert.match(source,/xhr\.timeout=175000/);
-assert.match(source,/,180000\)/);
-console.log('Three-minute read budgets and outer employee deadline validated');
+assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/xhr\.timeout=600000/);
+assert.match(fs.readFileSync('live/point-load-resilience-20260908.js','utf8'),/,600000\)\}/);
+assert.match(fs.readFileSync('live/employee-auth-core-20260922.js','utf8'),/,605000\)\)/);
+assert.match(source,/xhr\.timeout=600000/);
+assert.match(source,/,600000\)/);
+console.log('Ten-minute read budgets and outer employee deadline validated');
+
+const startup=fs.readFileSync('live/index.html','utf8');
+assert.match(startup,/fetchTextRetry\(\x60\$\{f\}\?v=\$\{BUILD\}\x60,\{\},2,600000\)/);
+assert.match(startup,/return await r\.text\(\)/);
+assert.match(startup,/name==='public_qr_employee_options'\?2:1,600000/);
+new (require('node:vm').Script)(startup.match(/<script>([\s\S]*?)<\/script>/)[1]);
+console.log('Startup body reads, QR read timeout and script syntax checked');
