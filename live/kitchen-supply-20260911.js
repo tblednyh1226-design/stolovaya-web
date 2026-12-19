@@ -24,6 +24,7 @@
         throw Error('Справочник кухни содержит некорректные записи');
       return rows;
     };
+    if(typeof window!=='undefined'&&typeof window.__stolovayaLiveRpc==='function')return window.__stolovayaLiveRpc('public_kitchen_supply_dishes',JSON.parse(body),headers,d=>verified(JSON.stringify(d)));
     const viaXHR=new Promise((resolve,reject)=>{
       if(typeof XMLHttpRequest==='undefined'){reject(Error('XHR недоступен'));return}
       xhr=new XMLHttpRequest();
