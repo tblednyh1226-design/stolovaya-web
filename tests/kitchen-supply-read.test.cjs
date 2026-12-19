@@ -82,3 +82,38 @@ async function clickAndWait(){
  assert.equal(state.message,'');
  console.log('Kitchen supply: 269 products via XHR and fallback fetch, no legacy 15s timeout');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+(async()=>{
+ const pointSource=fs.readFileSync('live/point-load-resilience-20260908.js','utf8');
+ const body={p_token:'test',p_point_code:'PRAVDA',p_business_date:'2026-12-19'};
+ const fixture={home:{businessDate:'2026-12-19',total:16,filled:0,submitted:false,dayClosed:false},items:Array.from({length:16},(_,i)=>({dish_id:'test-'+i}))};
+ let mode='xhr',reads=0,writes=0,rawDraft='null';
+ class PointXHR{
+  open(method,url){assert.equal(method,'POST');assert.match(url,/public_point_bootstrap$/)}
+  setRequestHeader(){}
+  send(raw){assert.deepEqual(JSON.parse(raw),body);queueMicrotask(()=>{this.readyState=4;if(mode==='xhr'){this.status=200;this.responseText=JSON.stringify(fixture);this.onload()}else if(mode==='invalid'){this.status=200;this.responseText='{}';this.onload()}else this.onerror()})}
+  abort(){this.readyState=4;this.onabort?.()}
+ }
+ const point=vm.createContext({
+  API_URL:'https://example.supabase.co/rest/v1/rpc',API_KEY:'fixture',
+  XMLHttpRequest:PointXHR,AbortController,console,Promise,JSON,
+  setTimeout:(f,ms)=>setTimeout(f,Math.min(ms,ms===1200?5:200)),clearTimeout,
+  rpc:async(name)=>{writes++;return {ok:true}},
+  localStorage:{getItem:()=>rawDraft},draftKey:()=> 'draft',
+  fetch:async(url)=>{reads++;assert.match(url,/public_point_bootstrap$/);return {ok:true,text:async()=>JSON.stringify(mode==='invalid'?{...fixture,home:{...fixture.home,businessDate:'2026-12-18'}}:fixture)}}
+ });
+ vm.runInContext(pointSource,point);
+ assert.equal((await point.rpc('public_point_bootstrap',body)).items.length,16);
+ assert.equal(reads,0);
+ mode='fetch';
+ assert.equal((await point.rpc('public_point_bootstrap',body)).home.total,16);
+ assert.equal(reads,1);
+ mode='invalid';
+ await assert.rejects(()=>point.rpc('public_point_bootstrap',body),/Не удалось загрузить день/);
+ rawDraft='{broken';
+ assert.throws(()=>point.readPointDraft(),/черновик/);
+ assert.equal(rawDraft,'{broken','Do not destroy draft');
+ await point.rpc('public_receive_from_kitchen',{});
+ assert.equal(writes,1,'Write only uses original transport once');
+ console.log('Point opening: XHR, fetch fallback, malformed/wrong-date rejection, draft protection and no write retries passed');
+})().catch(err=>{console.error(err);process.exitCode=1});
