@@ -28,7 +28,7 @@
       if(typeof XMLHttpRequest==='undefined'){reject(Error('XHR недоступен'));return}
       xhr=new XMLHttpRequest();
       xhr.open('POST',url,true);
-      xhr.timeout=175000;
+      xhr.timeout=600000;
       xhr.responseType='text';
       for(const [key,value] of Object.entries(headers))xhr.setRequestHeader(key,value);
       xhr.onload=()=>{
@@ -56,7 +56,7 @@
       },1800);
     });
     const deadline=new Promise((_,reject)=>{
-      timeout=setTimeout(()=>reject(Error('Превышено время получения списка блюд')),180000);
+      timeout=setTimeout(()=>reject(Error('Превышено время получения списка блюд')),600000);
     });
     try{return await Promise.race([Promise.any([viaXHR,viaFetch]),deadline])}
     finally{
