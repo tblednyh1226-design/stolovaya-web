@@ -8,7 +8,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const n=v=>v==null||v===''?0:Number(v);
 const fmt=v=>Number(v||0).toLocaleString('ru-RU',{maximumFractionDigits:3});
 const group=x=>(x.group_name||'').trim()||'Прочее';
-async function rpc(name,body){const r=await fetch(`${API_URL}/${name}`,{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.message||'Ошибка связи с базой');return d}
+async function rpc(name,body){if(typeof window!=='undefined'&&typeof window.__stolovayaLiveRpc==='function')return window.__stolovayaLiveRpc(name,body,{apikey:API_KEY,'Content-Type':'application/json'});const r=await fetch(`${API_URL}/${name}`,{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.message||'Ошибка связи с базой');return d}
 function grouped(rows){const m=new Map();for(const x of rows){const g=group(x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)}return [...m.entries()].sort(([a],[b])=>{const ai=order.indexOf(a),bi=order.indexOf(b);return (ai<0?999:ai)-(bi<0?999:bi)||a.localeCompare(b,'ru')}).map(([title,items])=>({title,items:items.sort((a,b)=>clean(a.dish_name).localeCompare(clean(b.dish_name),'ru'))}))}
 function draftKey(){return `stolovaya:web:${state.point}:${state.home?.businessDate||''}`}
 function setMessage(x){state.message=x||'';render()}
