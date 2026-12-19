@@ -27,6 +27,11 @@ jobs:
         run: |
           node --check live/kitchen-supply-20260911.js
           node tests/kitchen-supply-read.test.cjs
+          node tests/build-live-single-page.cjs
+      - name: Probe existing recovery relay (no valid credentials, no writes)
+        continue-on-error: true
+        run: |
+          curl --max-time 25 -sS -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' --data '{"rpc":"public_point_options","body":{"p_token":"diagnostic-invalid-token"}}' https://functions.yandexcloud.net/d4e3fd70tje1bpctpfbs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
